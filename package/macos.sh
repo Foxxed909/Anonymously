@@ -66,11 +66,14 @@ try() {
   hdiutil create -volname Anonymously -srcfolder "$work/disk" "$@" -ov "$file" >/dev/null
   echo "== $name: $(stat -f %z "$file") bytes, $(hdiutil imageinfo "$file" 2>&1 | grep -m1 -i 'sector count' || echo 'no sector count')"
   if opens "$file"; then echo "== $name opens"; return; fi
-  hdiutil verify "$file" 2>&1 | tail -2
+  cp "$file" dist/bad/
+  echo "== $name does not open. Its last 16000 bytes:"
+  tail -c 16000 "$file" | base64 | tr -d '\n'
+  echo
   sleep 5
-  if opens "$file"; then echo "== $name opens after a while"; else echo "== $name does not open"; cp "$file" dist/bad/; fi
+  if opens "$file"; then echo "== $name opens after a while"; fi
 }
-sw_vers
+set +e
 find "$work/disk" -type f -exec stat -f '%z %N' {} +
 try hfs-zlib -fs HFS+ -format UDZO
 try hfs-zlib-again -fs HFS+ -format UDZO
@@ -79,4 +82,5 @@ try apfs-zlib -fs APFS -format UDZO
 head -c 300000 /dev/urandom > "$work/disk/padding"
 try hfs-zlib-larger -fs HFS+ -format UDZO
 rm "$work/disk/padding"
+set -e
 hdiutil create -volname Anonymously -srcfolder "$work/disk" -fs APFS -format UDZO -ov "dist/Anonymously-$version.dmg"
