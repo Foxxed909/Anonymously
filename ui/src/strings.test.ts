@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest'
-import { aside, ownItems, pullState, snoozes, fileName, gaps, likeBefore, parse, review, sameLine, splitFiles, told, turns, makeClock, parseDiff, Sway, unixLines, withFiles } from './strings'
+import { aside, ownItems, pullState, snoozes, fileName, gaps, likeBefore, parse, review, sameLine, splitFiles, told, turns, makeClock, parseDiff, Sway, unixLines, withFiles, favourite, lasted, rivals, worked } from './strings'
 
 test('idle gaps are compressed and order is kept', () => {
   const hour = 3_600_000
@@ -128,4 +128,28 @@ test('a side chat shows only its own part', () => {
   const you = (text: string) => ({ kind: 'you' as const, text })
   expect(ownItems([you('main'), you('Some role\n\nwhy?'), you('more')], 'why?').map(i => i.text)).toEqual(['why?', 'more'])
   expect(ownItems([you('main')], 'why?').length).toBe(1)
+})
+
+test('finds the answers to one task', () => {
+  const t = (id: number, more = {}) => ({ id, project: '/a', task: 'Fix it', base: 'abc', branch: `b${id}`, side: null, conductor: false, ...more })
+  const all = [t(1), t(2, { task: ' Fix it\n' }), t(3, { base: 'def' }), t(4, { project: '/b' }), t(5, { branch: null }), t(6, { side: 1 }), t(7, { conductor: true }), t(8, { task: '' }), t(9, { task: '' })]
+  expect(rivals(all, all[0]).map(x => x.id)).toEqual([1, 2])
+  // One answer is nothing to compare, and neither are threads without a task.
+  for (const n of [2, 3, 4, 5, 6, 7]) expect(rivals(all, all[n])).toEqual([])
+})
+
+test('suggests an answer only when checks tell them apart', () => {
+  const a = (id: number, passed: boolean | null, lines: number, files = 1) => ({ id, passed, files, lines })
+  expect(favourite([a(1, true, 9), a(2, null, 3)])).toBe(null)
+  expect(favourite([a(1, false, 9), a(2, false, 3)])).toBe(null)
+  expect(favourite([a(1, true, 9), a(2, false, 3)])).toEqual({ id: 1, why: 'The only one that passes' })
+  expect(favourite([a(1, true, 9), a(2, true, 3), a(3, false, 1)])).toEqual({ id: 2, why: 'Passes with the smallest change' })
+  // Doing nothing passes too, but it is no answer.
+  expect(favourite([a(1, true, 9), a(2, true, 0, 0)])?.id).toBe(1)
+  expect(favourite([a(1, true, 9), a(2, null, 0, 0)])?.id).toBe(1)
+})
+
+test('adds up time at work', () => {
+  expect(worked([[0, 1500], [4000, 5000], [9, 3]])).toBe(2500)
+  expect([20, 800, 61_000, 3_660_000].map(lasted)).toEqual(['<1s', '1s', '1m 1s', '1h 1m'])
 })

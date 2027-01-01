@@ -1,7 +1,10 @@
+import { signal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
 import { on } from './heddle'
-import { calm as still, describe, dye, focused, onStage, panel, prefs, project, show, type Thread, threads, tool, version } from './state'
-import { Mark } from './icons'
+import { Cloth } from './Cloth'
+import { calm as still, describe, dye, focused, onStage, panel, prefs, project, ring, setPref, show, type Thread, threads, tool, version } from './state'
+import { Icon, Mark } from './icons'
+import { Glide } from './motion'
 import { makeClock, Sway } from './strings'
 
 const ROW = 46
@@ -95,9 +98,11 @@ export function Loom() {
         g.moveTo(from, TRUNK)
         if (grown > 0.12) {
           g.bezierCurveTo(from + 15, TRUNK, from + 6, y, start, y)
+          let s = 0
           for (let px = start; px <= tip; px += 1) {
-            // Worked stretches are coiled, quiet ones run straight.
-            const worked = spans.some(s => px >= s[0] && px <= s[1])
+            // Worked stretches are coiled, quiet ones run straight. They come in order, so each is looked at once.
+            while (s < spans.length && px > spans[s][1]) s++
+            const worked = s < spans.length && px >= spans[s][0]
             const coil = worked && px < free ? Math.sin((px - start) * 0.8) * 3.4 : 0
             const sway = px > free ? e.sway.offset((px - free) / Math.max(1, tip - free)) : 0
             g.lineTo(px, y + coil + sway)
@@ -204,6 +209,8 @@ export function Loom() {
       const line = TRUNK + (i + 1) * ROW
       if (t.status === 'live' && y >= line !== before >= line) {
         extras.current.get(t.id)?.sway.pluck(0.35)
+        // Faster hands play louder.
+        ring(t.id, Math.min(0.9, 0.22 + Math.abs(e.movementY) / 60))
         wake.current()
       }
     })
@@ -249,6 +256,27 @@ export function Loom() {
         ))}
         <canvas ref={canvas} aria-hidden="true" />
       </div>
+    </div>
+  )
+}
+
+const cloth = signal(false)
+/** The loom, as the strings that are running or as the cloth they have made so far. */
+export function LoomPage() {
+  const hear = prefs.value.hear
+  return (
+    <div class="page wide">
+      <div class="row loom-bar">
+        <div class="segments" role="group" aria-label="Show as">
+          <Glide of="[aria-pressed='true']" />
+          <button aria-pressed={!cloth.value} onClick={() => (cloth.value = false)}>Strings</button>
+          <button aria-pressed={cloth.value} onClick={() => (cloth.value = true)}>Cloth</button>
+        </div>
+        <span class="grow" />
+        {hear && !cloth.value && <small>Move across the strings to play them</small>}
+        <button class="chip" aria-pressed={hear} title="A string hums while its agent works, and goes slack when it needs you" onClick={() => setPref('hear', !hear)}><Icon name="music" size={14} />{hear ? 'Listening' : 'Listen'}</button>
+      </div>
+      {cloth.value ? <Cloth /> : <Loom />}
     </div>
   )
 }

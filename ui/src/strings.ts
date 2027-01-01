@@ -255,3 +255,29 @@ export function ownItems(items: Item[], question: string): Item[] {
   const from = items.findLastIndex(i => i.kind === 'you' && (i.text ?? '').trim().endsWith(asked))
   return from < 0 ? items : [{ ...items[from], text: asked }, ...items.slice(from + 1)]
 }
+
+interface Asked { id: number; project: string; task: string; base: string; branch: string | null; side: number | null; conductor: boolean }
+/** Threads that were given the same task from the same starting point, so their answers can be compared. */
+export function rivals<T extends Asked>(all: T[], one: T): T[] {
+  const fits = (t: T) => t.branch !== null && t.side === null && !t.conductor && t.task.trim() !== ''
+  if (!fits(one)) return []
+  const same = all.filter(t => fits(t) && t.project === one.project && t.base === one.base && t.task.trim() === one.task.trim())
+  return same.length > 1 ? same : []
+}
+
+export interface Answer { id: number; /** Null while it has not been checked. */ passed: boolean | null; files: number; lines: number }
+/** The answer to look at first, and why. Nothing is suggested before a check has told them apart. */
+export function favourite(list: Answer[]): { id: number; why: string } | null {
+  const real = list.filter(a => a.files > 0)
+  if (real.some(a => a.passed === null)) return null
+  const good = real.filter(a => a.passed).sort((a, b) => a.lines - b.lines)
+  if (!good.length) return null
+  return { id: good[0].id, why: good.length === 1 ? 'The only one that passes' : 'Passes with the smallest change' }
+}
+
+/** How long an agent has really been at work. */
+export const worked = (spans: Span[]) => spans.reduce((sum, [a, b]) => sum + Math.max(0, b - a), 0)
+export function lasted(ms: number): string {
+  const s = Math.round(ms / 1000)
+  return !s ? '<1s' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+}

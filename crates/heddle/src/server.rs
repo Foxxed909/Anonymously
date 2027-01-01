@@ -523,6 +523,8 @@ fn mime(path: &str) -> &'static str {
         "css" => "text/css; charset=utf-8",
         "svg" => "image/svg+xml",
         "png" => "image/png",
+        "webp" => "image/webp",
+        "txt" => "text/plain; charset=utf-8",
         "woff2" => "font/woff2",
         "json" => "application/json",
         _ => "application/octet-stream",

@@ -2,6 +2,7 @@
 
 mod agents;
 mod chat;
+mod check;
 mod conduct;
 mod git;
 mod loom;
@@ -80,6 +81,9 @@ struct Attach {
 struct Merge {
     id: u32,
     into: String,
+    /// Other answers to the same task, to put away afterwards.
+    #[serde(default)]
+    others: Vec<u32>,
 }
 #[derive(Deserialize)]
 struct Say {
@@ -200,6 +204,7 @@ fn core() -> Result<(), String> {
         "thread.changes" => |l, _c, a: AtKnot| l.changes(a.id, a.knot, a.turn),
         "thread.diff" => |l, _c, a: Diff| l.diff(a.id, &a.from, &a.tree, &a.path),
         "thread.merge" => |l, c, a: Merge| { l.attend(c, a.id); l.merge(c, a.id, &a.into) },
+        "thread.choose" => |l, c, a: Merge| { l.attend(c, a.id); l.choose(c, a.id, &a.into, &a.others) },
         "say" => |l, c, a: Say| { a.ids.iter().for_each(|id| l.attend(c, *id)); l.tell(c, &a.ids, &a.text) },
         "find" => |l, c, a: Text| Ok::<Value, String>(l.find(c, &a.text)),
         "projects" => |l, _c, _a: Nothing| Ok::<Value, String>(l.projects()),
@@ -221,6 +226,8 @@ fn core() -> Result<(), String> {
         "thread.snooze" => |l, c, a: Snooze| l.snooze(c, a.id, a.until),
         "thread.settle" => |l, c, a: Yes| l.settle(c, a.id, a.yes),
         "thread.side" => |l, c, a: Ask| l.side(c, a.id, &a.text),
+        "thread.check" => |l, _c, a: Ask| l.check(a.id, &a.text),
+        "picture.save" => |l, _c, a: Attach| l.save_picture(&a.name, &a.data),
         "digest" => |l, _c, a: Dir| l.digest(&a.dir),
         "account.add" => |l, _c, a: Account| l.add_account(&a.agent, &a.name),
         "account.remove" => |l, _c, a: Account| l.remove_account(&a.agent, &a.name),

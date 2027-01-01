@@ -1,5 +1,5 @@
 import { call, openTab, type } from './heddle'
-import { allThreads, asking, attempt, focused, onStage, projects, renaming, show, sidebar, tell, type Thread, version, view, zen } from './state'
+import { agentName, allThreads, asking, attempt, focused, onStage, projects, renaming, show, sidebar, tell, type Thread, version, view, zen } from './state'
 
 export const stop = (t: Thread) => attempt(call('thread.stop', { id: t.id }))
 export const resume = (t: Thread) => attempt(call('thread.resume', { id: t.id }).then(() => true))
@@ -46,6 +46,20 @@ export function merge(t: Thread, into: string) {
     body: `The agent stops, its changes are committed as “${t.title}”, and that commit is merged into ${into} in ${projects.value.find(p => p.path === t.project)?.name}. If files conflict, nothing changes.`,
     yes: `Merge into ${into}`,
     run: () => call('thread.merge', { id: t.id, into }).then(() => tell(`Merged into ${into}`)),
+  }
+}
+
+/** Merge one answer and put the others to the same task away. */
+export function choose(t: Thread, into: string, others: Thread[]) {
+  const rest = others.filter(o => o.settled === null && o.status !== 'merged')
+  asking.value = {
+    title: `Merge ${agentName(t.agent)}’s answer into ${into}?`,
+    body: `It is committed as “${t.title}” and merged into ${into}. If files conflict, nothing changes.${rest.length ? ` The ${rest.length === 1 ? 'other answer is' : `other ${rest.length} answers are`} settled: put away with everything they have, so you can still bring them back.` : ''}`,
+    yes: `Merge into ${into}`,
+    run: async () => {
+      const left = await call<number>('thread.choose', { id: t.id, into, others: rest.map(o => o.id) })
+      tell(left ? `Merged into ${into}. ${left} still busy ${left === 1 ? 'answer stays' : 'answers stay'} in the list` : `Merged into ${into}`)
+    },
   }
 }
 

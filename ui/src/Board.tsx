@@ -1,4 +1,5 @@
 import { ago, Empty, Pulse, Ring, short } from './bits'
+import { compare, races } from './Compare'
 import { call } from './heddle'
 import { Icon, Mark } from './icons'
 import { Roll, useFlip } from './motion'
@@ -63,6 +64,7 @@ export function Board() {
       <header>
         <h1>{live.length === 1 ? 'One agent running' : live.length ? `${live.length} agents running` : 'No agent running'}</h1>
         <div class="strings">{live.map(t => <span key={t.id} title={t.title} style={{ '--tint': `var(--dye-${dye(t.id)})` }}><Pulse t={t} width={90} height={24} /></span>)}</div>
+        {races().slice(0, 4).map(list => <button class="chip race" key={list[0].id} title={list[0].task} onClick={() => compare(list[0])}><Icon name="compare" size={14} />Compare {list.length} answers<small class="clip">{list[0].title}</small></button>)}
       </header>
       <div class="columns">
         {columns.map(c => {

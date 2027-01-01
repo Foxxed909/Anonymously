@@ -383,8 +383,19 @@ impl Loom {
         let dir = self.dir.join("exports");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(name);
-        std::fs::write(&path, &text).map_err(|e| e.to_string())?;
+        // A conversation can quote secrets, so like everything else here it is only yours to read.
+        heddle::write_private(&path, text.as_bytes()).map_err(|e| e.to_string())?;
         Ok(json!({ "path": path, "text": text }))
+    }
+
+    /// Keep a picture the window drew, next to the saved conversations.
+    pub fn save_picture(&self, name: &str, data: &str) -> Res<Value> {
+        let raw = crate::tools::unbase64(data).filter(|r| r.starts_with(b"\x89PNG")).ok_or("This is not a picture")?;
+        let dir = self.dir.join("exports");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let path = dir.join(format!("{}.png", crate::loom::slug(name)));
+        heddle::write_private(&path, &raw).map_err(|e| e.to_string())?;
+        Ok(json!({ "path": path }))
     }
 }
 

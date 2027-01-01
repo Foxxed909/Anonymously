@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { checkpoint, digest, exportThread, popOut, quitAll, remove, resume, stop } from './actions'
+import { compare, races } from './Compare'
 import { call } from './heddle'
 import { Icon, type IconName, Mark } from './icons'
 import { restItems } from './Rest'
-import { allThreads, attempt, composing, current, describe, keysHelp, onStage, opening, palette, panel, project, projects, show, tell, tool, view, zen } from './state'
+import { allThreads, attempt, composing, current, describe, keysHelp, onStage, opening, palette, panel, prefs, project, projects, setPref, show, tell, tool, view, zen } from './state'
 import { told } from './strings'
 
 interface Item { key: string; name: string; note?: string; icon?: IconName; agent?: string; run: () => void }
@@ -41,6 +42,8 @@ export function Palette() {
     ...(t?.branch && t.status !== 'merged' ? [{ key: 'save', name: 'Save checkpoint', note: t.title, icon: 'bookmark' as const, run: () => void checkpoint(t) }] : []),
     ...(t ? [{ key: 'window', name: `Open ${t.title} in its own window`, icon: 'window' as const, run: () => void popOut(t) }, { key: 'export', name: 'Save this thread as Markdown', note: t.title, icon: 'download' as const, run: () => void exportThread(t) }, { key: 'remove', name: `Remove ${t.title}`, icon: 'trash' as const, run: () => remove(t) }] : []),
     ...(t ? restItems(t) : []).map(i => ({ key: i.key, name: `${i.name.replace('…', '')} ${t!.title}`, icon: i.icon, run: i.run })),
+    ...races().map(list => ({ key: `race${list[0].id}`, name: `Compare ${list.length} answers to ${list[0].title}`, icon: 'compare' as const, run: () => compare(list[0]) })),
+    { key: 'hear', name: prefs.value.hear ? 'Stop listening to the loom' : 'Listen to the loom', note: 'Strings hum while agents work', icon: 'music', run: () => setPref('hear', !prefs.value.hear) },
     { key: 'board', name: 'Go to Agents', icon: 'grid', run: () => (view.value = 'board') },
     { key: 'loom', name: 'Go to the loom', icon: 'loom', run: () => (view.value = 'loom') },
     { key: 'usage', name: 'Go to Usage', note: 'Limits and cost', icon: 'chart', run: () => (view.value = 'usage') },

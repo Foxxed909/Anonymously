@@ -5,6 +5,7 @@ import { askAside, checkpoint, exportThread, popOut, press, queue, remove, renam
 import { AttachButton, AttachedList, useFiles } from './attach'
 import { chord, Empty, Menu, Mic, Pulse, Ring, short, State, until } from './bits'
 import { Chat } from './Chat'
+import { compare } from './Compare'
 import { Choices } from './Compose'
 import { watchPull } from './Pull'
 import { restItems, settle, wake } from './Rest'
@@ -13,7 +14,7 @@ import { attach, call, detach, resize, type } from './heddle'
 import { Icon, Mark } from './icons'
 import { Glide } from './motion'
 import { agentName, agents, attempt, allThreads, dye, focused, handed, online, type Picked, prefs, seeking, show, solo, tell, type Thread } from './state'
-import { aside, withFiles } from './strings'
+import { aside, rivals, withFiles } from './strings'
 
 const base: ITheme = {
   black: '#191b34', red: '#f58476', green: '#6fcf9f', yellow: '#e8b85a', blue: '#7db8f7', magenta: '#d79af0', cyan: '#6fd0d6', white: '#d9dcf5',
@@ -300,6 +301,7 @@ export function Pane({ thread: t, alone }: { thread: Thread; alone: boolean }) {
   const early = Boolean(t.preparing) || (t.fresh && t.status === 'ended')
   const mode = early ? 'terminal' : picked
   const agent = agents.value.find(a => a.id === t.agent)
+  const rivalry = rivals(allThreads.value, t)
   const pick = (m: 'chat' | 'terminal') => {
     setMode(m)
     localStorage.setItem('mode', m)
@@ -325,6 +327,7 @@ export function Pane({ thread: t, alone }: { thread: Thread; alone: boolean }) {
             <button aria-pressed={mode === 'terminal'} title="Terminal" aria-label="Terminal" onClick={() => pick('terminal')}><Icon name="terminal" size={15} /></button>
           </div>
         )}
+        {rivalry.length > 0 && !solo && <button class="chip" title={`${rivalry.length} agents have this task. See their answers side by side`} onClick={() => compare(t)}><Icon name="compare" size={13} />{rivalry.length}<span class="wide">answers</span></button>}
         {t.status === 'ended' && !early && <button title={agent?.resume ? 'Continue' : 'Start again'} aria-label={agent?.resume ? 'Continue' : 'Start again'} onClick={() => resume(t)}><Icon name="play" size={13} /><span class="wide">{agent?.resume ? 'Continue' : 'Start again'}</span></button>}
         <Menu
           className="ghost" align="right" title={`More for ${t.title}`} label={<Icon name="more" />}

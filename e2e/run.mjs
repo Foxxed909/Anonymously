@@ -46,6 +46,7 @@ git('add', '-A')
 git('commit', '-qm', 'first')
 writeFileSync(join(data, 'agents.json'), JSON.stringify([
   { id: 'demo', name: 'Demo agent', program: resolve('e2e/agent.sh'), start: ['{task}'], resume: ['continued'] },
+  { id: 'racer', name: 'Racer', program: resolve('e2e/racer.sh'), start: ['{task}'], resume: [] },
 ]))
 
 const url = execFileSync(binary, ['serve'], { env, encoding: 'utf8' }).trim()
@@ -77,12 +78,13 @@ const say = async (title, text) => {
   await page.keyboard.press('Enter')
 }
 // Starts a thread with one agent, whatever else is installed here.
-const start = async (task, agent = 'Demo agent', button = 'Start thread') => {
+const start = async (task, agent = 'Demo agent', button = 'Start thread', count = 1) => {
   await page.locator('.brand').getByRole('button', { name: 'New thread' }).click()
   const form = page.locator('dialog.sheet:not(.confirm)')
   while (await form.locator('.who').count()) await form.locator('.who').first().getByRole('button', { name: /^Fewer/ }).click()
   await form.getByRole('button', { name: 'Add an agent' }).click()
   await form.getByRole('menuitem', { name: agent, exact: true }).click()
+  for (let n = 1; n < count; n++) await form.getByRole('button', { name: /^More/ }).click()
   await form.getByLabel('What needs doing?').fill(task)
   await form.getByRole('button', { name: button }).click()
   await form.waitFor({ state: 'detached' })
@@ -462,7 +464,7 @@ try {
   })
   await step('a picture can hang behind the window', async () => {
     await page.getByRole('button', { name: 'Appearance' }).click()
-    await page.locator('input[type=file]').setInputFiles('docs/home.png')
+    await page.locator('input[type=file]').setInputFiles('docs/home.jpg')
     await page.locator('.shell[data-wall]').waitFor()
     await page.waitForTimeout(400)
     await shot('wallpaper')
@@ -472,6 +474,51 @@ try {
     await page.getByRole('button', { name: 'Remove the wallpaper' }).click()
     await page.locator('.shell:not([data-wall])').waitFor()
     assert.equal(existsSync(join(data, 'wallpaper.txt')), false)
+  })
+  await step('compares the answers to one task, and merges the best', async () => {
+    await start('race: write the right answer', 'Racer', 'Start 3 threads', 3)
+    await page.locator('.thread', { hasText: 'race' }).nth(2).waitFor()
+    for (let n = 0; n < 3; n++) await page.locator('.thread', { hasText: 'race' }).nth(n).locator('.mood', { hasText: 'Ready' }).waitFor()
+    await page.locator('.places').getByRole('button', { name: 'Agents' }).click()
+    await page.getByRole('button', { name: /^Compare 3 answers/ }).click()
+    const table = page.locator('.compare table')
+    await table.getByRole('button', { name: 'answer.txt' }).waitFor()
+    // Nothing is suggested before anything was checked.
+    assert.equal(await page.locator('.crown').count(), 0)
+    await page.getByLabel('Command to check each answer with').fill('echo "looking at $(wc -l < answer.txt) lines"; grep -q right answer.txt')
+    await page.getByRole('button', { name: 'Check them all' }).click()
+    await page.locator('.crown', { hasText: 'Passes with the smallest change' }).waitFor()
+    assert.equal(await table.getByRole('button', { name: /^Passes/ }).count(), 2)
+    await table.getByRole('button', { name: /^Fails/ }).click()
+    await table.getByText('looking at 1 lines').waitFor()
+    await table.getByRole('button', { name: 'answer.txt' }).click()
+    await table.locator('.beside .diff .add', { hasText: 'wrong' }).waitFor()
+    assert.equal(await table.locator('.beside .diff').count(), 3)
+    await shot('face-off')
+    await table.locator('tfoot .primary').click()
+    await page.locator('.confirm').getByRole('button', { name: 'Merge into main' }).click()
+    await page.locator('.crown', { hasText: 'Merged' }).waitFor()
+    // The short right answer won, and the others are out of the way but not gone.
+    assert.equal(readFileSync(join(repo, 'answer.txt'), 'utf8'), 'right\n')
+    assert.equal(git('branch', '--list', 'loom/race*').split('\n').length, 3)
+    await page.getByRole('button', { name: /Settled/ }).first().waitFor()
+  })
+  await step('weaves the cloth, and lets the loom be heard', async () => {
+    await page.locator('.places').getByRole('button', { name: 'Loom' }).click()
+    await page.getByRole('button', { name: 'Listen', exact: true }).click()
+    await page.getByRole('button', { name: 'Listening' }).waitFor()
+    await page.getByRole('button', { name: 'Cloth', exact: true }).click()
+    const cloth = page.getByRole('img', { name: /^Cloth woven from \d+ threads/ })
+    await cloth.waitFor()
+    await page.waitForTimeout(1300)
+    // Its top band is the first thread, and it says so.
+    await cloth.hover({ position: { x: 60, y: 40 } })
+    await page.locator('figcaption b', { hasText: /login|race/ }).waitFor()
+    await shot('cloth')
+    await page.getByRole('button', { name: 'Save as picture' }).click()
+    await page.getByText(/^Saved to .*weather-app-cloth\.png$/).waitFor()
+    assert.deepEqual([...readFileSync(join(data, 'exports', 'weather-app-cloth.png')).subarray(1, 4)], [...Buffer.from('PNG')])
+    await page.getByRole('button', { name: 'Listening' }).click()
   })
   await step('a flood of output does not break the window', async () => {
     await start('', 'Shell')
