@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { bands, fray, over, type Weave } from './cloth'
+import { bands, fray, over, type Weave } from './weave'
 
 const minute = 60_000
 const yarn = (more: object) => ({ id: 1, agent: 'claude', status: 'merged', created: 0, finished: 10 * minute, spans: [[0, 4 * minute]] as [number, number][], knots: [], ...more })

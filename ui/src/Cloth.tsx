@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { lasted, worked } from './strings'
-import { bands, fray, over } from './cloth'
+import { bands, fray, over } from './weave'
 import { call } from './heddle'
 import { Icon } from './icons'
 import { dyes } from './Loom'
