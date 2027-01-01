@@ -49,4 +49,34 @@ codesign --force --sign "${SIGN_AS:--}" "$app/MacOS/anonymously-window"
 codesign --force --sign "${SIGN_AS:--}" "$work/disk/Anonymously.app"
 codesign --verify --deep --strict "$work/disk/Anonymously.app"
 ln -s /Applications "$work/disk/Applications"
-hdiutil create -volname Anonymously -srcfolder "$work/disk" -fs HFS+ -format UDZO -ov "dist/Anonymously-$version.dmg"
+
+# Temporary: macOS calls the image corrupt right after making it. Find out which kinds open.
+mkdir -p dist/bad "$work/mount"
+opens() {
+  if hdiutil attach -nobrowse -readonly -mountpoint "$work/mount" "$1" >"$work/said" 2>&1; then
+    hdiutil detach "$work/mount" >/dev/null
+  else
+    tail -1 "$work/said"
+    return 1
+  fi
+}
+try() {
+  local name=$1 file=$work/$1.dmg
+  shift
+  hdiutil create -volname Anonymously -srcfolder "$work/disk" "$@" -ov "$file" >/dev/null
+  echo "== $name: $(stat -f %z "$file") bytes, $(hdiutil imageinfo "$file" 2>&1 | grep -m1 -i 'sector count' || echo 'no sector count')"
+  if opens "$file"; then echo "== $name opens"; return; fi
+  hdiutil verify "$file" 2>&1 | tail -2
+  sleep 5
+  if opens "$file"; then echo "== $name opens after a while"; else echo "== $name does not open"; cp "$file" dist/bad/; fi
+}
+sw_vers
+find "$work/disk" -type f -exec stat -f '%z %N' {} +
+try hfs-zlib -fs HFS+ -format UDZO
+try hfs-zlib-again -fs HFS+ -format UDZO
+try hfs-lzfse -fs HFS+ -format ULFO
+try apfs-zlib -fs APFS -format UDZO
+head -c 300000 /dev/urandom > "$work/disk/padding"
+try hfs-zlib-larger -fs HFS+ -format UDZO
+rm "$work/disk/padding"
+hdiutil create -volname Anonymously -srcfolder "$work/disk" -fs APFS -format UDZO -ov "dist/Anonymously-$version.dmg"
