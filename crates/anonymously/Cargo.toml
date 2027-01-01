@@ -1,0 +1,19 @@
+[package]
+name = "anonymously"
+description = "An agentic development environment where every agent is a string on the loom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+heddle = { path = "../heddle" }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
