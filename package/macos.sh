@@ -50,37 +50,14 @@ codesign --force --sign "${SIGN_AS:--}" "$work/disk/Anonymously.app"
 codesign --verify --deep --strict "$work/disk/Anonymously.app"
 ln -s /Applications "$work/disk/Applications"
 
-# Temporary: macOS calls the image corrupt right after making it. Find out which kinds open.
-mkdir -p dist/bad "$work/mount"
-opens() {
-  if hdiutil attach -nobrowse -readonly -mountpoint "$work/mount" "$1" >"$work/said" 2>&1; then
-    hdiutil detach "$work/mount" >/dev/null
-  else
-    tail -1 "$work/said"
-    return 1
-  fi
-}
-try() {
-  local name=$1 file=$work/$1.dmg
-  shift
-  hdiutil create -volname Anonymously -srcfolder "$work/disk" "$@" -ov "$file" >/dev/null
-  echo "== $name: $(stat -f %z "$file") bytes, $(hdiutil imageinfo "$file" 2>&1 | grep -m1 -i 'sector count' || echo 'no sector count')"
-  if opens "$file"; then echo "== $name opens"; return; fi
-  cp "$file" dist/bad/
-  echo "== $name does not open. Its last 16000 bytes:"
-  tail -c 16000 "$file" | base64 | tr -d '\n'
-  echo
-  sleep 5
-  if opens "$file"; then echo "== $name opens after a while"; fi
-}
-set +e
-find "$work/disk" -type f -exec stat -f '%z %N' {} +
-try hfs-zlib -fs HFS+ -format UDZO
-try hfs-zlib-again -fs HFS+ -format UDZO
-try hfs-lzfse -fs HFS+ -format ULFO
-try apfs-zlib -fs APFS -format UDZO
-head -c 300000 /dev/urandom > "$work/disk/padding"
-try hfs-zlib-larger -fs HFS+ -format UDZO
-rm "$work/disk/padding"
-set -e
-hdiutil create -volname Anonymously -srcfolder "$work/disk" -fs APFS -format UDZO -ov "dist/Anonymously-$version.dmg"
+# For empty stretches hdiutil notes a position that means nothing. Now and then it lies past the
+# end of the file, and then macOS calls the whole image corrupt. That depends on the contents and
+# on the compression, so use the first one that gives an image macOS accepts.
+image=dist/Anonymously-$version.dmg
+for format in UDZO ULFO ULMO; do
+  hdiutil create -volname Anonymously -srcfolder "$work/disk" -fs HFS+ -format $format -ov "$image"
+  if hdiutil verify "$image"; then exit; fi
+done
+rm "$image"
+echo "macOS accepts none of its own disk images" >&2
+exit 1
