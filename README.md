@@ -2,6 +2,8 @@
 
 An agentic development environment. Every agent is a string on a loom: it leaves your branch, hums while it works, goes slack when it needs you, and is tied back in when you merge.
 
+**[Try it in your browser](https://foxxed909.github.io/Anonymously/)**, with simulated agents and nothing to install.
+
 ![The home view in liquid metal, with a drop for every running agent](docs/home.jpg)
 
 ## Put them on one task, and keep the best answer
@@ -81,7 +83,7 @@ Change them in Settings, Shortcuts.
 
 ### In a web page, with simulated agents
 
-`npm run demo` in `ui` builds the real interface on a core that only pretends. Nothing runs and nothing leaves the page, so it can be put on any web server, or used to work on the interface without Rust. The result is in `ui/demo`. On GitHub, `demo.yml` puts it on GitHub Pages after every merge, once Pages is switched on for the repository.
+`npm run demo` in `ui` builds the real interface on a core that only pretends. Nothing runs and nothing leaves the page, so it can be put on any web server, or used to work on the interface without Rust. The result is in `ui/demo`. `demo.yml` puts it [online](https://foxxed909.github.io/Anonymously/) after every merge.
 
 ### Your own agents
 
