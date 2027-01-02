@@ -3,7 +3,7 @@ import {
   Activity, AppWindow, ArrowUp, BatteryMedium, Bell, Bookmark, BookText, Box, Brain, ChartColumn, Check, ChevronDown, ChevronRight, CircleDot, Clock, Command, Copy,
   Download, Ellipsis, ExternalLink, File, FileDiff, Files, Folder, FolderOpen, Gauge, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, HardDrive,
   History, House, Image, Key, LayoutGrid, ListChecks, Maximize2, MessageSquarePlus, MessagesSquare, Mic, Minus, Palette, PanelLeft, PanelRight, Paperclip, Pencil, Play, Plug, Plus, Rocket, RotateCcw, Undo2,
-  Save, Scissors, Search, Settings, Shuffle, Sparkles, Square, SquareTerminal, Trash2, TriangleAlert, UserRound, Users, Volume2, Waypoints, Wrench, X, Zap,
+  Save, Scissors, Search, Settings, Shuffle, Sparkles, Square, SquareTerminal, Scale, Trash2, Trophy, Music2, TriangleAlert, UserRound, Users, Volume2, Waypoints, Wrench, X, Zap,
 } from 'lucide'
 
 const all = {
@@ -14,7 +14,7 @@ const all = {
   pull: GitPullRequest, disk: HardDrive, history: History, home: House, image: Image, key: Key, grid: LayoutGrid, tasks: ListChecks, zen: Maximize2, chat: MessagesSquare,
   mic: Mic, minus: Minus, palette: Palette, sidebar: PanelLeft, panel: PanelRight, edit: Pencil, play: Play, plug: Plug, plus: Plus, rocket: Rocket, back: RotateCcw, save: Save,
   snippet: Scissors, search: Search, settings: Settings, swap: Shuffle, sparkles: Sparkles, stop: Square, terminal: SquareTerminal, trash: Trash2, warn: TriangleAlert,
-  user: UserRound, users: Users, speak: Volume2, loom: Waypoints, wrench: Wrench, x: X, zap: Zap,
+  user: UserRound, users: Users, speak: Volume2, loom: Waypoints, wrench: Wrench, x: X, zap: Zap, compare: Scale, trophy: Trophy, music: Music2,
 }
 export type IconName = keyof typeof all
 

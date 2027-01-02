@@ -13,7 +13,7 @@ import { agents, allThreads, asking, attempt, composing, current, latest, panel,
 import { type DiffLine, sameLine, gaps, likeBefore, parseDiff, type Remark, review, unixLines } from './strings'
 
 interface Change { path: string; added: number | null; removed: number | null }
-interface Report { from: string; tree: string; files: Change[]; shared: Record<string, number[]>; into: string }
+export interface Report { from: string; tree: string; files: Change[]; shared: Record<string, number[]>; into: string }
 const LINES = 1500
 
 function Bar({ title, children }: { title: string; children?: ComponentChildren }) {
@@ -42,7 +42,7 @@ function RemarkForm({ line, add, close }: { line: string; add: (text: string) =>
   )
 }
 
-function Diff({ id, from, tree, path, talk }: { id: number; from: string; tree: string; path: string; talk: boolean }) {
+export function Diff({ id, from, tree, path, talk }: { id: number; from: string; tree: string; path: string; talk: boolean }) {
   const [on, setOn] = useState<DiffLine | null>(null)
   const list = remarks.value[id] ?? []
   const [state, set] = useState<{ lines: DiffLine[]; cut: boolean } | string | null>(null)

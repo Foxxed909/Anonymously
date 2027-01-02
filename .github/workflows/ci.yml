@@ -33,3 +33,5 @@ jobs:
           npx --prefix e2e playwright install --with-deps chromium
           node e2e/behaviour.mjs target/release/anonymously
           node e2e/run.mjs target/release/anonymously
+          npm run demo --prefix ui
+          node e2e/demo.mjs

@@ -1,6 +1,7 @@
 import { computed, effect, signal } from '@preact/signals'
 import { dropDraft } from './drafts'
 import { call, connect, on } from './heddle'
+import * as sound from './sound'
 import type { Remark } from './strings'
 
 export interface Choice { id: string; name: string; values: [string, string][]; free: boolean }
@@ -10,7 +11,7 @@ export interface Knot { n: number; at: number; label: string; files: number }
 export type Picked = Record<string, string>
 export interface Thread {
   id: number; project: string; title: string; task: string; agent: string
-  branch: string | null; dir: string; created: number
+  branch: string | null; dir: string; base: string; created: number
   status: 'live' | 'ended' | 'merged'; finished: number | null; code: number | null
   spans: [number, number][]; knots: Knot[]
   pty: number | null; mood: 'working' | 'quiet' | 'asking'
@@ -35,17 +36,19 @@ export interface Crew { name: string; members: Member[] }
 export interface Prefs {
   theme: 'mercury' | 'indigo' | 'ink' | 'moss' | 'paper'; tint: 'thread' | number; motion: 'full' | 'calm'; density: 'roomy' | 'compact'; corners: 'soft' | 'square'
   fontSize: number; notify: boolean; sound: boolean; speakAsks: boolean; keepAwake: boolean; guardWarn: number; guardStop: number; conductorTrusted: boolean; autoContinue: boolean; updates: boolean
-  /** What to run in new worktrees, by project. */
-  setup: Record<string, string>
+  /** What to run in new worktrees, and what tells a good answer from a bad one, by project. */
+  setup: Record<string, string>; checks: Record<string, string>
+  /** Let the loom be heard while agents work. */
+  hear: boolean
   /** Changed shortcuts by action, when the wallpaper was set, and how much of it shows. */
   keys: Record<string, string>; wallpaper: number; veil: number
   voiceModel: string; crews: Crew[]; snippets: { name: string; text: string }[]; tasks: Record<string, { text: string; done: boolean }[]>
 }
-export type View = 'home' | 'threads' | 'board' | 'loom' | 'usage' | 'settings'
+export type View = 'home' | 'threads' | 'board' | 'loom' | 'compare' | 'usage' | 'settings'
 
 const defaults: Prefs = {
   theme: 'mercury', tint: 'thread', motion: 'full', density: 'roomy', corners: 'soft', fontSize: 13, notify: true, sound: false, speakAsks: false, keepAwake: false,
-  guardWarn: 80, guardStop: 0, conductorTrusted: false, autoContinue: false, updates: true, setup: {}, keys: {}, wallpaper: 0, veil: 30, voiceModel: '', crews: [], snippets: [], tasks: {},
+  guardWarn: 80, guardStop: 0, conductorTrusted: false, autoContinue: false, updates: true, setup: {}, checks: {}, hear: false, keys: {}, wallpaper: 0, veil: 30, voiceModel: '', crews: [], snippets: [], tasks: {},
 }
 const stored = (key: string, fallback: string) => localStorage.getItem(key) ?? fallback
 const early = (): Partial<Prefs> => {
@@ -101,6 +104,8 @@ export const renaming = signal<number | null>(null)
 export const snoozing = signal<number | null>(null)
 export const handed = signal<{ id: number; text: string } | null>(null)
 export const seeking = signal<number | null>(null)
+/** One of the threads whose answers are being compared. */
+export const comparing = signal<number | null>(null)
 /** Set for a moment after a merge. */
 export const woven = signal<{ dye: number } | null>(null)
 export const notice = signal<{ text: string; bad: boolean } | null>(null)
@@ -214,23 +219,15 @@ export function openProject(p: Project) {
   view.value = 'home'
 }
 
-const notes = [220, 261.63, 293.66, 329.63, 392, 440]
-let audio: AudioContext | null = null
-/** A plucked string, one pitch per thread, so you can hear who needs you. */
-export function chime(id: number) {
-  audio ??= new AudioContext()
-  const rate = audio.sampleRate
-  const period = Math.round(rate / notes[dye(id)])
-  const buffer = audio.createBuffer(1, rate * 1.4, rate)
-  const wave = buffer.getChannelData(0)
-  for (let i = 0; i < wave.length; i++) {
-    wave[i] = i < period ? Math.random() * 0.5 - 0.25 : 0.497 * (wave[i - period] + wave[Math.max(0, i - period - 1)])
-  }
-  const source = audio.createBufferSource()
-  source.buffer = buffer
-  source.connect(audio.destination)
-  source.start()
-}
+/** A string going slack, one pitch per thread, so you can hear who needs you. */
+export const chime = (id: number) => sound.pluck(dye(id), 1, true)
+/** Let one thread's string be heard, if the loom may be. */
+export const ring = (id: number, force: number) => { if (prefs.value.hear && !solo) sound.pluck(dye(id), force) }
+const humming = computed(() => {
+  const on = new Set(prefs.value.hear && !solo ? allThreads.value.filter(t => t.status === 'live' && t.mood === 'working').map(t => dye(t.id)) : [])
+  return [0, 1, 2, 3, 4, 5].map(slot => (on.has(slot) ? 1 : 0)).join('')
+})
+effect(() => [...humming.value].forEach((on, slot) => sound.hum(slot, +on)))
 
 const warned = new Set<string>()
 function warnLimits() {
@@ -309,13 +306,18 @@ export function start() {
       if (t.status === 'live') next[t.id] = [...(pulses.value[t.id] ?? Array(20).fill(0)), Math.log10((bytes[t.id] ?? 0) + 1)].slice(-20)
     }
     pulses.value = next
+    // Output becomes music: the more an agent prints, the likelier its string is plucked.
+    if (prefs.value.hear && !solo) for (const [id, n] of Object.entries(bytes)) if (Math.random() < 0.14 * Math.log10(n + 1)) sound.pluck(dye(+id), 0.1 + Math.random() * 0.16, false, Math.random() < 0.35 ? 1 : 0)
   })
   on('thread', (t: Thread) => {
     const before = allThreads.value.find(x => x.id === t.id)
     allThreads.value = before ? allThreads.value.map(x => (x.id === t.id ? t : x)) : [...allThreads.value, t]
-    if (t.status === 'merged' && before && before.status !== 'merged' && !solo) woven.value = { dye: dye(t.id) }
+    if (t.status === 'merged' && before && before.status !== 'merged' && !solo) {
+      woven.value = { dye: dye(t.id) }
+      if (prefs.value.hear) sound.resolve(dye(t.id))
+    }
     if (t.status === 'live' && t.mood === 'asking' && before?.mood !== 'asking' && !solo) {
-      if (prefs.value.sound) chime(t.id)
+      if (prefs.value.sound || prefs.value.hear) chime(t.id)
       if (prefs.value.speakAsks) void call('speak', { text: `${t.title} needs you` }).catch(() => {})
     }
   })

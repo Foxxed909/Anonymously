@@ -6,7 +6,8 @@ import { Compose } from './Compose'
 import { Home, OpenDialog } from './Home'
 import { Icon } from './icons'
 import { type Action, actions, combo, find } from './keys'
-import { Loom } from './Loom'
+import { Compare } from './Compare'
+import { LoomPage } from './Loom'
 import { Mercury } from './Mercury'
 import { Weave } from './motion'
 import { Palette } from './Palette'
@@ -103,7 +104,7 @@ function Keys() {
 
 function Top() {
   const t = view.value === 'threads' ? current.value : null
-  const names = { home: project.value?.name ?? 'Welcome', threads: project.value?.name ?? '', board: 'Agents', loom: `${project.value?.name ?? ''} on the loom`, usage: 'Usage', settings: 'Settings' }
+  const names = { home: project.value?.name ?? 'Welcome', threads: project.value?.name ?? '', board: 'Agents', compare: 'Face-off', loom: `${project.value?.name ?? ''} on the loom`, usage: 'Usage', settings: 'Settings' }
   // The limit closest to running out, whoever it belongs to.
   const tight = Object.entries(limits.value).flatMap(([who, l]) => Object.entries(l.windows).map(([name, w]) => ({ who, name, ...w }))).filter(w => w.resets * 1000 > Date.now()).sort((a, b) => b.used - a.used)[0]
   return (
@@ -114,7 +115,7 @@ function Top() {
       <span class="grow" />
       {!online.value && <span class="chip still bad" role="status">Reconnecting…</span>}
       {tight && <button class="chip meter" title={`${agentName(tight.who.split('/')[0])}, ${limitNames[tight.name] ?? tight.name} limit. Resets in ${until(tight.resets * 1000)}`} onClick={() => (view.value = 'usage')}><i style={{ '--used': `${Math.min(100, tight.used)}%` }} data-level={tight.used >= 90 ? 'high' : tight.used >= 70 ? 'mid' : 'low'} />{Math.round(tight.used)}%</button>}
-      {needy.value.length > 0 && <button class="chip alarm" title={chord('next')} onClick={() => show((needy.value.find(x => x.id !== focused.value) ?? needy.value[0]).id)}><Icon name="bell" size={13} />{needy.value.length === 1 ? needy.value[0].title : `${needy.value.length} need you`}</button>}
+      {needy.value.length > 0 && <button class="chip alarm" title={chord('next')} onClick={() => show((needy.value.find(x => x.id !== focused.value) ?? needy.value[0]).id)}><Icon name="bell" size={13} /><span class="clip">{needy.value.length === 1 ? needy.value[0].title : `${needy.value.length} need you`}</span></button>}
       <button class="ghost" title="Tools" aria-label="Tools" aria-pressed={panel.value} onClick={() => (panel.value = !panel.value)}><Icon name="panel" /></button>
     </header>
   )
@@ -141,7 +142,8 @@ export function App() {
           <main data-view={v}>
             {v === 'home' && <Home />}
             {v === 'board' && <Board />}
-            {v === 'loom' && (threads.value.length ? <div class="page wide"><Loom /></div> : <Home />)}
+            {v === 'loom' && (threads.value.length ? <LoomPage /> : <Home />)}
+            {v === 'compare' && <Compare />}
             {v === 'usage' && <Usage />}
             {v === 'settings' && <Settings />}
             {v === 'threads' && <section class="stage" data-count={stage.length} aria-label="Terminals">{stage.map(t => <Pane key={t.id} thread={t} alone={stage.length === 1} />)}</section>}

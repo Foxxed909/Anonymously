@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc && vite build",
+    "demo": "tsc && vite build --mode demo",
     "test": "vitest run"
   },
   "dependencies": {

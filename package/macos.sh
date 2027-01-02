@@ -49,4 +49,15 @@ codesign --force --sign "${SIGN_AS:--}" "$app/MacOS/anonymously-window"
 codesign --force --sign "${SIGN_AS:--}" "$work/disk/Anonymously.app"
 codesign --verify --deep --strict "$work/disk/Anonymously.app"
 ln -s /Applications "$work/disk/Applications"
-hdiutil create -volname Anonymously -srcfolder "$work/disk" -fs HFS+ -format UDZO -ov "dist/Anonymously-$version.dmg"
+
+# For empty stretches hdiutil notes a position that means nothing. Now and then it lies past the
+# end of the file, and then macOS calls the whole image corrupt. That depends on the contents and
+# on the compression, so use the first one that gives an image macOS accepts.
+image=dist/Anonymously-$version.dmg
+for format in UDZO ULFO ULMO; do
+  hdiutil create -volname Anonymously -srcfolder "$work/disk" -fs HFS+ -format $format -ov "$image"
+  if hdiutil verify "$image"; then exit; fi
+done
+rm "$image"
+echo "macOS accepts none of its own disk images" >&2
+exit 1

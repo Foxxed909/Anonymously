@@ -2,7 +2,21 @@
 
 An agentic development environment. Every agent is a string on a loom: it leaves your branch, hums while it works, goes slack when it needs you, and is tied back in when you merge.
 
-![The home view in liquid metal, with a drop for every running agent](docs/home.png)
+![The home view in liquid metal, with a drop for every running agent](docs/home.jpg)
+
+## Put them on one task, and keep the best answer
+
+Give the same task to several agents. Face-off puts their answers next to each other: what each one changed, how long it worked and what it cost. Say which command tells right from wrong, such as `npm test`, and it runs in the worktree of each. Merge the one you like best, and the others are put away, not thrown away.
+
+![Three answers to one task. One fails the tests, and the smallest change that passes is marked](docs/face-off.jpg)
+
+## Hear it, and see what it adds up to
+
+Turn on **Listen** and the loom plays. A string hums while its agent works, sinks below its note when it needs you, and resolves when you merge it. You know how things stand without looking. Move across the strings to play them yourself.
+
+Everything your agents did becomes a piece of **cloth**. Each agent has its own weave, longer work makes a wider band, gold marks a checkpoint, and work you never merged frays. Save it as a picture.
+
+![A cloth woven from twelve threads, with a different pattern for each agent](docs/cloth.jpg)
 
 ## What it does
 
@@ -14,6 +28,7 @@ An agentic development environment. Every agent is a string on a loom: it leaves
 - **Answers on the side.** Write `/side` and a question, and a second agent answers it with the conversation so far, while the first works on undisturbed. It cannot use Claude Code's editing tools, and runs Codex read-only. One click brings the answer back.
 - **Looks after pull requests.** Watch one, and its agent is told when checks fail, the branch conflicts or a member asks for changes. It gives up after five tries without success, and comments by others are never passed on to it. Needs the GitHub CLI.
 - **Stays tidy.** Snooze a thread until a time or until it needs you, or settle it once it is done. Nothing is deleted.
+- **Compares answers.** Run your tests on every answer to one task, see them side by side down to the line, and merge the best.
 - **Conducts.** A conductor splits up a task and starts other threads. You approve every thread and message, unless you turn that off.
 - **Hands over.** Move a thread to another agent, model or account. Between Claude Code accounts the whole conversation goes along; other agents get a summary.
 - **Lets you go back.** When an agent pauses, its files are saved as a checkpoint. Look at any of them, or return to it. The present is saved first.
@@ -23,7 +38,7 @@ An agentic development environment. Every agent is a string on a loom: it leaves
 - **Fits around you.** Give a thread its own window, choose your own shortcuts, pick one of five themes, and hang a picture behind it all.
 - **Keeps working without a window.** Close it and the agents carry on. Open it again and their output is still there. A notification tells you when one is done or needs you.
 
-![A thread asking to run a command, with a message waiting](docs/thread.png)
+![A thread asking to run a command, with a message waiting](docs/thread.jpg)
 
 ## Install
 
@@ -63,6 +78,10 @@ Keep `anonymously` and `anonymously-window` in the same folder.
 | Alt+1 to 9 | Go to a thread. Add Shift to show it beside the others |
 
 Change them in Settings, Shortcuts.
+
+### In a web page, with simulated agents
+
+`npm run demo` in `ui` builds the real interface on a core that only pretends. Nothing runs and nothing leaves the page, so it can be put on any web server, or used to work on the interface without Rust. The result is in `ui/demo`. On GitHub, `demo.yml` puts it on GitHub Pages after every merge, once Pages is switched on for the repository.
 
 ### Your own agents
 
@@ -122,6 +141,7 @@ The core listens on 127.0.0.1 only. Its socket needs a random 256-bit token kept
 - Agents run with your permissions. A worktree keeps their edits apart; it is not a sandbox.
 - A side chat in Claude Code can still run commands that you allow, and a command can change files.
 - Checkpoints leave out files that Git ignores.
+- A check in Face-off runs what the agents wrote, with your permissions, for up to ten minutes each. A suggestion means that an answer passes your command with the fewest changed lines, not that it is good.
 - The interface has been used on Linux. On Windows and macOS, CI installs the app and checks that its window opens, no more.
 
 ## Tests
@@ -131,6 +151,7 @@ cargo test --workspace
 (cd ui && npm test)
 node e2e/behaviour.mjs target/release/anonymously   # Linux and macOS
 node e2e/run.mjs target/release/anonymously         # needs Playwright
+(cd ui && npm run demo) && node e2e/demo.mjs          # the web page; add `ui/demo docs` for new pictures
 ```
 
 ### Making a release

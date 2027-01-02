@@ -17,7 +17,7 @@ const pages: [string, string, IconName][] = [
 function Row({ name, note, children }: { name: string; note?: ComponentChildren; children: ComponentChildren }) {
   return <div class="setting"><div class="words"><b>{name}</b>{note && <small>{note}</small>}</div><div class="control">{children}</div></div>
 }
-function Switch({ of, label }: { of: 'notify' | 'sound' | 'speakAsks' | 'keepAwake' | 'conductorTrusted' | 'autoContinue' | 'updates'; label: string }) {
+function Switch({ of, label }: { of: 'notify' | 'sound' | 'hear' | 'speakAsks' | 'keepAwake' | 'conductorTrusted' | 'autoContinue' | 'updates'; label: string }) {
   return <input type="checkbox" role="switch" aria-label={label} checked={prefs.value[of]} onChange={e => setPref(of, e.currentTarget.checked)} />
 }
 function Pick<K extends keyof Prefs>({ of, options, label }: { of: K; label: string; options: [Prefs[K], string][] }) {
@@ -208,6 +208,7 @@ function Alerts() {
     <>
       <Row name="Desktop notifications" note="When an agent is done or needs you while you look at something else"><Switch of="notify" label="Desktop notifications" /></Row>
       <Row name="Pluck a note when an agent needs you" note="Each thread has its own pitch"><button class="ghost" aria-label="Listen" title="Listen" onClick={() => chime(1)}><Icon name="play" size={14} /></button><Switch of="sound" label="Pluck a note when an agent needs you" /></Row>
+      <Row name="Listen to the loom" note="A string hums while its agent works, goes slack when it needs you, and resolves when it is merged"><Switch of="hear" label="Listen to the loom" /></Row>
       <Row name="Say which agent it is"><Switch of="speakAsks" label="Say which agent it is" /></Row>
       <Row name="Keep the computer awake while agents work" note="The screen can still turn off"><Switch of="keepAwake" label="Keep the computer awake while agents work" /></Row>
       <Row name="Tell me about new versions" note={`You have ${update.value.version}. Asks GitHub about twice a day for the latest version, and sends nothing about you`}><Switch of="updates" label="Tell me about new versions" /></Row>

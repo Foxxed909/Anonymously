@@ -333,8 +333,9 @@ impl Loom {
             .iter()
             .map(|a| json!({ "id": a.id, "name": a.name, "found": agents::find(&a.program, &self.path).is_some(), "task": a.takes_task(), "resume": !a.resume.is_empty(), "choices": a.choices, "accounts": a.home.is_some() }))
             .collect();
+        // Asks Git about each of them, which every agent would otherwise wait for.
+        let projects = self.projects();
         let saved = self.lock();
-        let projects: Vec<Value> = saved.projects.iter().map(|p| project_view(p)).collect();
         let threads: Vec<Value> = saved.threads.values().map(Thread::view).collect();
         Ok(json!({
             "agents": agents, "problem": problem, "projects": projects, "threads": threads, "now": now_ms(),
@@ -345,11 +346,12 @@ impl Loom {
 
     pub fn open_project(&self, path: &str) -> Res<Value> {
         let (root, _) = git::open(&expand(path))?;
+        let view = project_view(&root);
         let mut saved = self.lock();
         saved.projects.retain(|p| *p != root);
-        saved.projects.insert(0, root.clone());
+        saved.projects.insert(0, root);
         self.dirty.store(true, Ordering::SeqCst);
-        Ok(project_view(&root))
+        Ok(view)
     }
 
     /// The open projects, each with the branch it is on right now.
@@ -1146,7 +1148,8 @@ impl Loom {
                 let mut saved = self.lock();
                 if let Some(t) = saved.threads.get_mut(&id) {
                     match t.spans.last_mut() {
-                        Some(last) if before == Some(Mood::Working) || at - last[1] < 2000 => last[1] = at,
+                        // The clock can be set back while an agent works.
+                        Some(last) if before == Some(Mood::Working) || at.saturating_sub(last[1]) < 2000 => last[1] = at.max(last[1]),
                         _ => t.spans.push([at, at + 1]),
                     }
                     // Merge the oldest pair rather than grow without limit.
@@ -1402,7 +1405,7 @@ pub fn title_of(task: &str, agent: &str) -> String {
     format!("{}…", cut[..end].trim_end())
 }
 
-fn slug(title: &str) -> String {
+pub fn slug(title: &str) -> String {
     let mut out = String::new();
     for c in title.chars().flat_map(char::to_lowercase) {
         if c.is_ascii_alphanumeric() {

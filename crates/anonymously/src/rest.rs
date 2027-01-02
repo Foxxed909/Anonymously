@@ -70,6 +70,24 @@ impl Loom {
         Ok(())
     }
 
+    /// Merge the answer you prefer, and put the others to the same task away.
+    /// Tells how many stay because they are in the middle of something.
+    pub fn choose(&self, core: &Core, id: u32, into: &str, others: &[u32]) -> Res<usize> {
+        self.merge(core, id, into)?;
+        Ok(others.iter().filter(|o| self.put_away(core, **o).is_err()).count())
+    }
+
+    /// Unlike for `settle`, a silence that may be a pause is enough: nobody
+    /// waits for this answer any more.
+    fn put_away(&self, core: &Core, id: u32) -> Res<()> {
+        let t = self.thread(id)?;
+        if t.status == Status::Live && (t.mood != Some(Mood::Quiet) || t.preparing.is_some()) {
+            return Err("It is still busy".into());
+        }
+        self.halt(core, id)?;
+        self.settle(core, id, true)
+    }
+
     /// Ask something next to a thread, without disturbing it. The side chat
     /// knows the conversation so far, and works in the same folder.
     pub fn side(self: &Arc<Self>, core: &Core, id: u32, question: &str) -> Res<Value> {
