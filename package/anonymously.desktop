@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Anonymously
+Comment=Run coding agents side by side
+Exec=anonymously
+Icon=anonymously
+Terminal=false
+Categories=Development;IDE;
+Keywords=agent;claude;codex;gemini;terminal;git;
+StartupWMClass=anonymously-window

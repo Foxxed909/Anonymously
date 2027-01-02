@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo test --workspace --locked)",
+      "Bash(cargo clippy --workspace --all-targets --locked -- -D warnings)",
+      "Bash(npm test)",
+      "Bash(cargo clippy --all-targets)",
+      "Bash(cargo test --workspace)"
+    ]
+  }
+}

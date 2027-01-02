@@ -1,0 +1,107 @@
+# Builds the installers, installs each one and checks that it runs.
+# A tag such as v0.1.0 also publishes them as a release, and so does the
+# "Run workflow" button with "Publish" ticked, which makes the tag itself.
+name: Installers
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: [package/**, crates/**, Cargo.*, .cargo/**, .github/workflows/installers.yml]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish them as a release of the version in Cargo.toml
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Ubuntu with WebKitGTK 4.1, so that the result runs on newer ones too.
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The tag matches the version
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: npm ci --legacy-peer-deps && npm run build
+        working-directory: ui
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev xvfb imagemagick
+          cargo build --release --locked
+          package/linux.sh
+          sudo apt-get install -y ./dist/*.deb
+          # The runner has a desktop portal but no desktop, and GTK waits for it to answer.
+          export DBUS_SESSION_BUS_ADDRESS=disabled:
+          xvfb-run -s '-screen 0 1400x900x24' package/smoke.sh /usr/bin/anonymously "$PWD/linux.png"
+
+      - name: Mac disk image
+        if: runner.os == 'macOS'
+        run: |
+          package/macos.sh
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/disk" dist/*.dmg
+          cp -R "$RUNNER_TEMP/disk/Anonymously.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          lipo -archs /Applications/Anonymously.app/Contents/MacOS/anonymously-window
+          package/smoke.sh /Applications/Anonymously.app/Contents/MacOS/anonymously "$PWD/macos.png"
+
+      - name: Windows setup
+        if: runner.os == 'Windows'
+        env:
+          MSYS_NO_PATHCONV: 1
+        run: |
+          cargo build --release --locked
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -x "$iscc" ] || choco install innosetup -y --no-progress
+          "$iscc" "/DVersion=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" 'package\windows.iss'
+          ./dist/*-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log || { code=$?; cat setup.log; exit $code; }
+          app="$LOCALAPPDATA/Programs/Anonymously"
+          package/smoke.sh "$app/anonymously.exe" "$(cygpath -w "$PWD/windows.png")"
+          "$app/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
+          for _ in $(seq 20); do [ -e "$app/anonymously.exe" ] || break; sleep 1; done
+          [ ! -e "$app/anonymously.exe" ]
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-${{ runner.os }}
+          path: '*.png'
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag' || (inputs.publish && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: dist
+      - run: |
+          (cd dist && sha256sum * > SHA256SUMS)
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "Anonymously $version" --notes-file package/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

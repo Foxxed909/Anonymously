@@ -1,0 +1,13 @@
+[package]
+name = "anonymously-window"
+description = "Anonymously's window. Started by the anonymously command."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+heddle = { path = "../heddle" }
+heddle-window = { path = "../heddle-window" }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

@@ -1,0 +1,3 @@
+# Windows does not come with the C runtime that Rust programs link to otherwise.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
